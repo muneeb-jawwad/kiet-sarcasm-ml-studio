@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KIET Sarcasm Detection ML Studio</title>
+  <link rel="icon" type="image/png" href="/static/assets/kiet-logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.453.0/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="/static/assets/kiet-logo.png" alt="KIET Logo" class="brand-logo" />
+        <div>
+          <h1 class="brand-title">Sarcasm Detection ML Studio</h1>
+          <p class="brand-subtitle">PAF-KIET &bull; Data Mining Project &bull; Classic Machine Learning Module (English &amp; Roman Urdu)</p>
+        </div>
+      </div>
+
+      <nav class="stepper" aria-label="Workflow Steps">
+        <button type="button" class="step-pill active" data-step="1" id="nav-step-1">
+          <span class="step-num">1</span> Attach Dataset
+        </button>
+        <button type="button" class="step-pill" data-step="2" id="nav-step-2">
+          <span class="step-num">2</span> Train &amp; Test
+        </button>
+        <button type="button" class="step-pill" data-step="3" id="nav-step-3">
+          <span class="step-num">3</span> Real-Time Predict
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- STEP 1: ATTACH DATASET -->
+    <section class="card" id="step-1-section">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">
+            <i data-lucide="upload-cloud" aria-hidden="true"></i>
+            Step 1: Attach Dataset (Previous Module Output)
+          </h2>
+          <p class="card-desc">
+            Upload the cleaned CSV or extracted-feature CSV from the previous team module, or select a built-in workspace dataset to test right away.
+          </p>
+        </div>
+        <span class="step-badge">CASE A / B / B2 AUTO-DETECT</span>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="dropzone" id="csv-dropzone" tabindex="0" role="button" aria-label="Upload CSV file">
+            <div class="dropzone-icon">
+              <i data-lucide="file-spreadsheet" aria-hidden="true" width="36" height="36"></i>
+            </div>
+            <p><strong>Drag &amp; drop team CSV file here</strong></p>
+            <p>Supports text-only CSV, text + extracted features CSV, or features-only CSV</p>
+            <input type="file" id="csv-file-input" accept=".csv" class="hidden" />
+            <button type="button" class="btn btn-primary" id="browse-csv-btn">
+              <i data-lucide="folder-open" aria-hidden="true" width="18" height="18"></i>
+              Choose CSV File
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-card" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+          <div>
+            <label for="workspace-preset" class="field-label">Or Use Built-in Workspace Dataset</label>
+            <select id="workspace-preset" class="select">
+              <option value="roman_urdu">Roman Urdu (All 5 Modules)</option>
+              <option value="english">English (All 5 Modules)</option>
+              <option value="combined" selected>Combined (English + Roman Urdu)</option>
+            </select>
+            <p class="card-desc" style="margin-top:8px;">
+              Uses pre-configured workspace data across Context, Pragmatic Cues, Personality, Relation, and Sentiment Contradiction.
+            </p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent" id="use-preset-btn">
+              <i data-lucide="database" aria-hidden="true" width="18" height="18"></i>
+              Load Workspace Dataset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auto Preview -->
+      <div id="dataset-preview-box" class="hidden" style="margin-top:20px;">
+        <div class="grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">Active Dataset</div>
+            <div class="kpi-value" id="prev-name" style="font-size:1.05rem;">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Rows / Columns</div>
+            <div class="kpi-value" id="prev-shape">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Detected Text &amp; Label</div>
+            <div class="kpi-value" id="prev-cols" style="font-size:0.98rem;">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Extra Features</div>
+            <div class="kpi-value" id="prev-feats" style="font-size:0.98rem;">0</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="preview-table">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="goto-step-2-btn">
+            Continue to Step 2: Train &amp; Test
+            <i data-lucide="arrow-right" aria-hidden="true" width="18" height="18"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 2: TRAIN & TEST -->
+    <section class="card" id="step-2-section">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">
+            <i data-lucide="cpu" aria-hidden="true"></i>
+            Step 2: Train &amp; Test Classic ML Models (Anti-Overfitting)
+          </h2>
+          <p class="card-desc">
+            Trains 17+ classic ML models with strict regularization, cross-validation, and Train-vs-Test overfit gap detection.
+          </p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline" id="load-saved-report-btn">
+            <i data-lucide="bar-chart-3" aria-hidden="true" width="18" height="18"></i>
+            Load Saved Results
+          </button>
+          <button type="button" class="btn btn-primary" id="run-train-btn">
+            <i data-lucide="play" aria-hidden="true" width="18" height="18"></i>
+            Train &amp; Test Models
+          </button>
+        </div>
+      </div>
+
+      <div id="train-status-banner" class="hidden kpi-card" style="margin-bottom:16px;">
+        <span id="train-status-text" class="mono">Ready.</span>
+      </div>
+
+      <div id="train-results-box" class="hidden">
+        <div class="grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">Best Non-Overfit Model</div>
+            <div class="kpi-value" id="kpi-best-model" style="font-size:1.1rem;">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Best Test F1-Score</div>
+            <div class="kpi-value" id="kpi-best-f1">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Best Test Accuracy</div>
+            <div class="kpi-value" id="kpi-best-acc">—</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Overfit Check</div>
+            <div class="kpi-value" id="kpi-overfit">—</div>
+          </div>
+        </div>
+
+        <div class="chart-box">
+          <canvas id="comparison-chart" aria-label="Train vs CV vs Test F1 Chart"></canvas>
+        </div>
+
+        <p class="card-desc" style="margin-top:16px;">
+          Click any model row below to select it for <strong>Step 3: Real-Time Predictions</strong>.
+        </p>
+        <div class="table-wrap">
+          <table id="models-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Train F1</th>
+                <th>CV F1</th>
+                <th>Test F1</th>
+                <th>Test Acc</th>
+                <th>Overfit Gap</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-primary" id="goto-step-3-btn">
+            Continue to Step 3: Real-Time Predict
+            <i data-lucide="arrow-right" aria-hidden="true" width="18" height="18"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STEP 3: REAL-TIME PREDICTIONS -->
+    <section class="card" id="step-3-section">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">
+            <i data-lucide="sparkles" aria-hidden="true"></i>
+            Step 3: Real-Time Predictions (Single &amp; Batch)
+          </h2>
+          <p class="card-desc">
+            Test any English or Roman Urdu sentence live, or upload an unseen CSV file to download predictions.
+          </p>
+        </div>
+        <span class="badge badge-info" id="active-model-badge">Active: combined / best</span>
+      </div>
+
+      <div class="grid-2">
+        <!-- Single Live Prediction -->
+        <div>
+          <label for="predict-text-input" class="field-label">Enter Sentence (English or Roman Urdu)</label>
+          <textarea id="predict-text-input" class="textarea" placeholder="e.g. Wah meri qismat, subah subah coffee shirt par gir gayi XD"></textarea>
+
+          <div class="sample-chips">
+            <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Wah meri qismat, subah subah coffee shirt par gir gayi XD">
+              Roman Urdu Sample 1
+            </button>
+            <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Aaj mausam bohat acha hai aur kaam waqt par mukammal ho gaya.">
+              Roman Urdu Sample 2
+            </button>
+            <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Oh great, another Monday morning meeting that could have been an email!">
+              English Sample 1
+            </button>
+          </div>
+
+          <!-- Dynamic Extra Features (if attached dataset had extra columns) -->
+          <div id="dynamic-extra-features" class="hidden" style="margin-top:14px;">
+            <label class="field-label">Optional Module Features (Detected from Attached Dataset)</label>
+            <div id="extra-features-fields" class="grid-2" style="gap:10px;"></div>
+          </div>
+
+          <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <select id="predict-tag-select" class="select" style="max-width:200px;">
+              <option value="combined">Combined Model</option>
+              <option value="roman_urdu">Roman Urdu Model</option>
+              <option value="english">English Model</option>
+            </select>
+            <button type="button" class="btn btn-primary" id="run-predict-btn">
+              <i data-lucide="zap" aria-hidden="true" width="18" height="18"></i>
+              Check Sarcasm
+            </button>
+          </div>
+
+          <div id="single-result-box" class="result-box hidden" style="margin-top:16px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <strong id="pred-label-text" style="font-size:1.25rem;">—</strong>
+              <span class="badge badge-info" id="pred-mode-badge">—</span>
+            </div>
+            <p class="card-desc" style="margin-top:6px;">
+              Confidence: <span class="mono" id="pred-confidence-text">—</span> &bull;
+              Model: <span class="mono" id="pred-model-used">—</span>
+            </p>
+            <div class="progress-track">
+              <div class="progress-fill" id="pred-confidence-bar" style="width:0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Batch CSV Prediction -->
+        <div class="kpi-card" style="display:flex; flex-direction:column; gap:14px;">
+          <div>
+            <h3 style="margin:0 0 6px; font-size:1rem; display:flex; align-items:center; gap:8px;">
+              <i data-lucide="layers" aria-hidden="true" width="18" height="18"></i>
+              Batch CSV Predictions
+            </h3>
+            <p class="card-desc">
+              Upload any unseen test CSV to predict all rows at once and download the results.
+            </p>
+          </div>
+
+          <input type="file" id="batch-csv-input" accept=".csv" class="input" />
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-accent" id="run-batch-btn">
+              <i data-lucide="table" aria-hidden="true" width="18" height="18"></i>
+              Run Batch Predictions
+            </button>
+            <button type="button" class="btn btn-outline hidden" id="download-batch-btn">
+              <i data-lucide="download" aria-hidden="true" width="18" height="18"></i>
+              Download Results CSV
+            </button>
+          </div>
+
+          <div id="batch-summary" class="hidden mono" style="font-size:0.88rem;"></div>
+
+          <div class="table-wrap hidden" id="batch-table-wrap" style="max-height:260px;">
+            <table id="batch-table">
+              <thead>
+                <tr>
+                  <th>Text</th>
+                  <th>Prediction</th>
+                  <th>Confidence</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>PAF-KIET &bull; Data Mining Project</strong>
+        <p class="card-desc" style="margin:2px 0 0;">Machine Learning Module (Classic ML, Anti-Overfitting Pipeline)</p>
+      </div>
+      <div class="team-pills" aria-label="ML Module Team Members">
+        <span class="team-pill">Muneeb Jawwad <span class="team-id">16232</span></span>
+        <span class="team-pill">Zammad Hassan <span class="team-id">16066</span></span>
+        <span class="team-pill">A. Basit</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

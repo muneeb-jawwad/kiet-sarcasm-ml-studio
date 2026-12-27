@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.DS_Store
+
+# Exclude raw dataset folders from GitHub push (models & reports are already in ml_module/)
+Context Dataset/
+Pagmatic Cues/
+Personality/
+Relation/
+Sentiment Contradiction/
