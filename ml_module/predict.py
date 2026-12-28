@@ -97,6 +97,7 @@ def predict_sarcasm(
         "model_used": bundle.get("model_name", model_name),
         "dataset_tag": bundle.get("dataset_tag", dataset_tag),
         "mode": mode,
+        "analytics": bundle.get("metrics", {}),
     }
 
 

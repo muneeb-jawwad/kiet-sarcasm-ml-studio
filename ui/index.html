@@ -215,7 +215,7 @@
             Step 3: Real-Time Predictions (Single &amp; Batch)
           </h2>
           <p class="card-desc">
-            Test any English or Roman Urdu sentence live, or upload an unseen CSV file to download predictions.
+            Test any Roman Urdu sentence live (All 5 Models or any Single Model with full analytics), or upload an unseen CSV file for bulk predictions.
           </p>
         </div>
         <span class="badge badge-info" id="active-model-badge">Active: roman_urdu (All 5 Models)</span>
@@ -246,16 +246,65 @@
           </div>
 
           <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <select id="predict-tag-select" class="select" style="max-width:220px;">
+            <select id="predict-tag-select" class="select" style="max-width:190px;">
               <option value="roman_urdu">Roman Urdu (3 Modules)</option>
+            </select>
+            <select id="predict-model-select" class="select" style="max-width:210px;" aria-label="Select Model Mode">
+              <option value="all" selected>All 5 Models (Compare)</option>
+              <option value="SVM">SVM Only</option>
+              <option value="XGBoost">XGBoost Only</option>
+              <option value="RandomForest">RandomForest Only</option>
+              <option value="GradientBoost">GradientBoost Only</option>
+              <option value="DecisionTree">DecisionTree Only</option>
             </select>
             <button type="button" class="btn btn-primary" id="run-predict-btn">
               <i data-lucide="zap" aria-hidden="true" width="18" height="18"></i>
-              Predict (All 5 Models)
+              Check Sarcasm
             </button>
           </div>
 
           <div id="all-models-results-box" class="hidden" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;"></div>
+
+          <!-- Selected Model Full Analytics -->
+          <div id="single-model-analytics" class="kpi-card hidden" style="margin-top:16px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
+              <strong id="analytics-title" style="font-size:0.98rem;">Model Analytics</strong>
+              <span id="analytics-overfit-badge" class="badge badge-ok">—</span>
+            </div>
+            <div class="grid-4" style="gap:10px;">
+              <div><div class="kpi-label">Test F1</div><div class="mono" id="an-test-f1">—</div></div>
+              <div><div class="kpi-label">Test Acc</div><div class="mono" id="an-test-acc">—</div></div>
+              <div><div class="kpi-label">Precision</div><div class="mono" id="an-prec">—</div></div>
+              <div><div class="kpi-label">Recall</div><div class="mono" id="an-rec">—</div></div>
+              <div><div class="kpi-label">Train F1</div><div class="mono" id="an-train-f1">—</div></div>
+              <div><div class="kpi-label">CV F1</div><div class="mono" id="an-cv-f1">—</div></div>
+              <div><div class="kpi-label">ROC-AUC</div><div class="mono" id="an-auc">—</div></div>
+              <div><div class="kpi-label">Overfit Gap</div><div class="mono" id="an-gap">—</div></div>
+            </div>
+            <div class="table-wrap" style="margin-top:12px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Confusion Matrix</th>
+                    <th>Predicted Non-Sarcastic (0)</th>
+                    <th>Predicted Sarcastic (1)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Actual Non-Sarcastic (0)</strong></td>
+                    <td class="mono" id="cm-tn">—</td>
+                    <td class="mono" id="cm-fp">—</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Actual Sarcastic (1)</strong></td>
+                    <td class="mono" id="cm-fn">—</td>
+                    <td class="mono" id="cm-tp">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <!-- Batch CSV Prediction -->

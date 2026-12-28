@@ -333,42 +333,88 @@ function bindStep3() {
       }
     });
 
-    const res = await fetch("/predict/all-models", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text,
-        extra_features: Object.keys(extra).length > 0 ? extra : null,
-        dataset_tag: document.getElementById("predict-tag-select").value,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.detail || "Prediction failed. Make sure models are trained.");
-      return;
-    }
-
+    const selectedModel = document.getElementById("predict-model-select").value;
+    const tagVal = document.getElementById("predict-tag-select").value;
     const box = document.getElementById("all-models-results-box");
-    box.classList.remove("hidden");
-    box.innerHTML = "";
+    const analyticsBox = document.getElementById("single-model-analytics");
 
-    (data.models || []).forEach((m) => {
-      const pct = (Number(m.confidence) * 100).toFixed(1);
-      const isSarc = m.prediction === 1;
+    if (selectedModel === "all") {
+      const res = await fetch("/predict/all-models", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          extra_features: Object.keys(extra).length > 0 ? extra : null,
+          dataset_tag: tagVal,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Prediction failed. Make sure models are trained.");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      box.innerHTML = "";
+      analyticsBox.classList.add("hidden");
+
+      (data.models || []).forEach((m) => {
+        const pct = (Number(m.confidence) * 100).toFixed(1);
+        const isSarc = m.prediction === 1;
+        const card = document.createElement("div");
+        card.className = `result-box ${isSarc ? "sarcastic" : "non-sarcastic"}`;
+        card.style.padding = "12px 16px";
+        card.style.cursor = "pointer";
+        card.title = "Click to view full analytics for " + m.model_used;
+        card.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <strong>${m.model_used} <span class="card-desc" style="font-weight:400; font-size:0.78rem;">(click for analytics)</span></strong>
+            <span class="badge ${isSarc ? "badge-warn" : "badge-ok"}">${m.label} (${pct}%)</span>
+          </div>
+          <div class="progress-track" style="margin-top:8px;">
+            <div class="progress-fill" style="width:${pct}%; background:${isSarc ? "#DC2626" : "#16A34A"};"></div>
+          </div>
+        `;
+        card.addEventListener("click", () => renderModelAnalytics(m.model_used, m.analytics));
+        box.appendChild(card);
+      });
+    } else {
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          extra_features: Object.keys(extra).length > 0 ? extra : null,
+          dataset_tag: tagVal,
+          model_name: selectedModel,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.detail || "Prediction failed. Make sure models are trained.");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      box.innerHTML = "";
+      const pct = (Number(data.confidence) * 100).toFixed(1);
+      const isSarc = data.prediction === 1;
       const card = document.createElement("div");
       card.className = `result-box ${isSarc ? "sarcastic" : "non-sarcastic"}`;
-      card.style.padding = "12px 16px";
+      card.style.padding = "14px 18px";
       card.innerHTML = `
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-          <strong>${m.model_used}</strong>
-          <span class="badge ${isSarc ? "badge-warn" : "badge-ok"}">${m.label} (${pct}%)</span>
+          <strong style="font-size:1.1rem;">${data.model_used}</strong>
+          <span class="badge ${isSarc ? "badge-warn" : "badge-ok"}">${data.label} (${pct}%)</span>
         </div>
+        <p class="card-desc" style="margin-top:4px;">Mode: <span class="mono">${data.mode}</span></p>
         <div class="progress-track" style="margin-top:8px;">
           <div class="progress-fill" style="width:${pct}%; background:${isSarc ? "#DC2626" : "#16A34A"};"></div>
         </div>
       `;
       box.appendChild(card);
-    });
+      renderModelAnalytics(data.model_used, data.analytics);
+    }
   });
 
   document.getElementById("run-batch-btn").addEventListener("click", async () => {
@@ -435,4 +481,33 @@ function bindStep3() {
     a.click();
     URL.revokeObjectURL(url);
   });
+}
+
+function renderModelAnalytics(modelName, an) {
+  const panel = document.getElementById("single-model-analytics");
+  if (!an || Object.keys(an).length === 0) {
+    panel.classList.add("hidden");
+    return;
+  }
+  panel.classList.remove("hidden");
+  document.getElementById("analytics-title").textContent = `${modelName} — Full Analytics`;
+
+  const badge = document.getElementById("analytics-overfit-badge");
+  const isOk = an.overfit_status === "OK";
+  badge.className = `badge ${isOk ? "badge-ok" : "badge-warn"}`;
+  badge.textContent = isOk ? "SAFE (NO OVERFIT)" : "OVERFIT RISK";
+
+  document.getElementById("an-test-f1").textContent = an.test_f1 != null ? Number(an.test_f1).toFixed(4) : "—";
+  document.getElementById("an-test-acc").textContent = an.test_acc != null ? `${(Number(an.test_acc) * 100).toFixed(1)}%` : "—";
+  document.getElementById("an-prec").textContent = an.test_precision != null ? Number(an.test_precision).toFixed(4) : "—";
+  document.getElementById("an-rec").textContent = an.test_recall != null ? Number(an.test_recall).toFixed(4) : "—";
+  document.getElementById("an-train-f1").textContent = an.train_f1 != null ? Number(an.train_f1).toFixed(4) : "—";
+  document.getElementById("an-cv-f1").textContent = an.cv_f1 != null ? Number(an.cv_f1).toFixed(4) : "—";
+  document.getElementById("an-auc").textContent = an.roc_auc != null ? Number(an.roc_auc).toFixed(4) : "—";
+  document.getElementById("an-gap").textContent = an.overfit_gap != null ? Number(an.overfit_gap).toFixed(4) : "—";
+
+  document.getElementById("cm-tn").textContent = an.tn != null ? `TN = ${an.tn}` : "—";
+  document.getElementById("cm-fp").textContent = an.fp != null ? `FP = ${an.fp}` : "—";
+  document.getElementById("cm-fn").textContent = an.fn != null ? `FN = ${an.fn}` : "—";
+  document.getElementById("cm-tp").textContent = an.tp != null ? `TP = ${an.tp}` : "—";
 }
