@@ -216,45 +216,90 @@ try:
         }
 
     @app.post("/api/upload-preview")
-    async def api_upload_preview(file: UploadFile = File(...)) -> dict[str, Any]:
-        raw = await file.read()
-        try:
-            df_raw = pd.read_csv(io.BytesIO(raw), low_memory=False)
-            df_clean, text_col, label_col, feature_cols = load_external_dataset(df_raw)
-        except Exception as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    async def api_upload_preview(
+        files: list[UploadFile] = File(...),
+        categories: Optional[list[str]] = Form(None),
+    ) -> dict[str, Any]:
+        if not files:
+            raise HTTPException(status_code=400, detail="No CSV files uploaded.")
+        frames = []
+        all_features: list[str] = []
+        resolved_text = None
+        names = []
+        for idx, f in enumerate(files):
+            raw = await f.read()
+            try:
+                df_raw = pd.read_csv(io.BytesIO(raw), low_memory=False)
+                df_clean, text_col, _, feature_cols = load_external_dataset(df_raw)
+            except Exception as exc:
+                raise HTTPException(status_code=400, detail=f"{f.filename}: {exc}") from exc
+            cat_name = categories[idx] if (categories and idx < len(categories)) else f.filename
+            df_clean["category"] = cat_name
+            if text_col:
+                resolved_text = "text"
+            for fc in feature_cols:
+                if fc not in all_features:
+                    all_features.append(fc)
+            frames.append(df_clean)
+            names.append(f.filename or f"file_{idx + 1}")
 
-        preview = df_clean.head(5).fillna("").to_dict(orient="records")
+        merged = pd.concat(frames, ignore_index=True)
+        if resolved_text and resolved_text in merged.columns:
+            merged = merged.drop_duplicates(subset=[resolved_text, "label"]).reset_index(drop=True)
+
+        preview_cols = ([resolved_text] if resolved_text else []) + ["label", "category"] + all_features[:3]
+        preview_cols = [c for c in preview_cols if c in merged.columns]
+        preview = merged[preview_cols].head(5).fillna("").to_dict(orient="records")
         return {
-            "name": file.filename,
-            "rows": int(len(df_clean)),
-            "cols": int(len(df_clean.columns)),
-            "text_col": text_col,
-            "label_col": label_col,
-            "feature_cols": feature_cols,
-            "columns": list(df_clean.columns),
+            "name": " + ".join(names),
+            "rows": int(len(merged)),
+            "cols": int(len(merged.columns)),
+            "text_col": resolved_text,
+            "label_col": "label",
+            "feature_cols": all_features,
+            "columns": preview_cols,
             "preview": preview,
         }
 
     @app.post("/api/train-external")
     async def api_train_external(
-        file: UploadFile = File(...),
+        files: list[UploadFile] = File(...),
+        categories: Optional[list[str]] = Form(None),
         tag: str = Form("external"),
     ) -> dict[str, Any]:
-        raw = await file.read()
+        if not files:
+            raise HTTPException(status_code=400, detail="No CSV files uploaded.")
         try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
-                tmp.write(raw)
-                tmp_path = Path(tmp.name)
-            df, text_col, _, feature_cols = load_external_dataset(tmp_path)
-            tmp_path.unlink(missing_ok=True)
+            frames = []
+            all_features: list[str] = []
+            resolved_text = None
+            for idx, f in enumerate(files):
+                raw = await f.read()
+                with tempfile.NamedTemporaryFile(delete=False, suffix=".csv") as tmp:
+                    tmp.write(raw)
+                    tmp_path = Path(tmp.name)
+                df_part, text_col, _, feature_cols = load_external_dataset(tmp_path)
+                tmp_path.unlink(missing_ok=True)
+                cat_name = categories[idx] if (categories and idx < len(categories)) else f"module_{idx + 1}"
+                df_part["category"] = cat_name
+                if text_col:
+                    resolved_text = "text"
+                for fc in feature_cols:
+                    if fc not in all_features:
+                        all_features.append(fc)
+                frames.append(df_part)
+
+            df = pd.concat(frames, ignore_index=True)
+            if resolved_text and resolved_text in df.columns:
+                df = df.drop_duplicates(subset=[resolved_text, "label"]).reset_index(drop=True)
+
             train_df, test_df = make_leak_free_split(df, test_size=0.2, random_state=42)
             rep_df, _ = train_and_evaluate_split(
                 train_df=train_df,
                 test_df=test_df,
                 dataset_tag=tag,
-                text_col=text_col,
-                feature_cols=feature_cols,
+                text_col=resolved_text,
+                feature_cols=all_features,
                 tune_hyperparams=False,
                 include_slow=True,
             )

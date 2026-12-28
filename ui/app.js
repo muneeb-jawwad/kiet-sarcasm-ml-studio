@@ -1,5 +1,5 @@
 const state = {
-  uploadedFile: null,
+  uploadedFiles: [],
   activeTag: "roman_urdu",
   activeModel: "best",
   extraFeatures: [],
@@ -41,39 +41,14 @@ function bindNavigation() {
 }
 
 function bindStep1() {
-  const dropzone = document.getElementById("csv-dropzone");
-  const fileInput = document.getElementById("csv-file-input");
-  const browseBtn = document.getElementById("browse-csv-btn");
+  const previewBtn = document.getElementById("preview-slots-btn");
   const presetBtn = document.getElementById("use-preset-btn");
 
-  browseBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    fileInput.click();
-  });
-  dropzone.addEventListener("click", () => fileInput.click());
-  dropzone.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      fileInput.click();
-    }
-  });
-  dropzone.addEventListener("dragover", (e) => {
-    e.preventDefault();
-    dropzone.classList.add("dragover");
-  });
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
-  dropzone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropzone.classList.remove("dragover");
-    if (e.dataTransfer.files.length > 0) handleExternalCsvUpload(e.dataTransfer.files[0]);
-  });
-  fileInput.addEventListener("change", () => {
-    if (fileInput.files.length > 0) handleExternalCsvUpload(fileInput.files[0]);
-  });
+  previewBtn.addEventListener("click", handleExternalCsvUpload);
 
   presetBtn.addEventListener("click", async () => {
     const preset = document.getElementById("workspace-preset").value;
-    state.uploadedFile = null;
+    state.uploadedFiles = [];
     state.activeTag = preset;
     state.activeModel = "best";
     state.extraFeatures = [];
@@ -87,18 +62,34 @@ function bindStep1() {
   });
 }
 
-async function handleExternalCsvUpload(file) {
-  state.uploadedFile = file;
+async function handleExternalCsvUpload() {
+  const slots = [...document.querySelectorAll(".csv-slot-input")];
+  const selected = [];
+  slots.forEach((inp) => {
+    if (inp.files && inp.files.length > 0) {
+      selected.push({ file: inp.files[0], category: inp.dataset.category });
+    }
+  });
+
+  if (selected.length === 0) {
+    alert("Please select at least 1 CSV file in any of the 3 slots.");
+    return;
+  }
+
+  state.uploadedFiles = selected;
   state.activeTag = "external";
   state.activeModel = "best";
 
   const formData = new FormData();
-  formData.append("file", file);
+  selected.forEach((item) => {
+    formData.append("files", item.file);
+    formData.append("categories", item.category);
+  });
 
   const res = await fetch("/api/upload-preview", { method: "POST", body: formData });
   const data = await res.json();
   if (!res.ok) {
-    alert(data.detail || "Could not parse CSV file.");
+    alert(data.detail || "Could not parse CSV file(s).");
     return;
   }
   state.extraFeatures = data.feature_cols || [];
@@ -156,10 +147,13 @@ function bindStep2() {
     btn.disabled = true;
 
     try {
-      if (state.uploadedFile) {
-        statusText.textContent = "Training & testing all classic ML models on uploaded CSV (anti-overfitting enabled)...";
+      if (state.uploadedFiles && state.uploadedFiles.length > 0) {
+        statusText.textContent = `Training & testing 5 ML models on ${state.uploadedFiles.length} uploaded CSV(s)...`;
         const formData = new FormData();
-        formData.append("file", state.uploadedFile);
+        state.uploadedFiles.forEach((item) => {
+          formData.append("files", item.file);
+          formData.append("categories", item.category);
+        });
         formData.append("tag", "external");
         const res = await fetch("/api/train-external", { method: "POST", body: formData });
         const data = await res.json();
@@ -168,7 +162,7 @@ function bindStep2() {
         state.activeModel = "best";
         syncTagSelectors();
         renderComparisonResults(data.results || []);
-        statusText.textContent = `Completed! Best non-overfitting model saved for "${state.uploadedFile.name}".`;
+        statusText.textContent = `Completed! All 5 models trained & saved on ${state.uploadedFiles.length} merged CSV(s).`;
       } else {
         statusText.textContent = `Loading or running workspace models for "${state.activeTag}"...`;
         await loadSavedReports(state.activeTag, false);
