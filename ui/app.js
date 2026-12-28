@@ -1,6 +1,6 @@
 const state = {
   uploadedFile: null,
-  activeTag: "combined",
+  activeTag: "roman_urdu",
   activeModel: "best",
   extraFeatures: [],
   batchResults: [],
@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
   bindStep1();
   bindStep2();
   bindStep3();
-  loadSavedReports("combined", true);
+  loadSavedReports("roman_urdu", true);
 });
 
 function setActiveStep(stepNum) {
@@ -302,7 +302,7 @@ function syncTagSelectors() {
 }
 
 function updateActiveModelBadge() {
-  document.getElementById("active-model-badge").textContent = `Active: ${state.activeTag} / ${state.activeModel}`;
+  document.getElementById("active-model-badge").textContent = `Active: ${state.activeTag} (All 5 Models)`;
 }
 
 function bindStep3() {
@@ -333,14 +333,13 @@ function bindStep3() {
       }
     });
 
-    const res = await fetch("/predict", {
+    const res = await fetch("/predict/all-models", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         text,
         extra_features: Object.keys(extra).length > 0 ? extra : null,
         dataset_tag: document.getElementById("predict-tag-select").value,
-        model_name: state.activeModel,
       }),
     });
     const data = await res.json();
@@ -349,16 +348,27 @@ function bindStep3() {
       return;
     }
 
-    const box = document.getElementById("single-result-box");
-    box.classList.remove("hidden", "sarcastic", "non-sarcastic");
-    box.classList.add(data.prediction === 1 ? "sarcastic" : "non-sarcastic");
+    const box = document.getElementById("all-models-results-box");
+    box.classList.remove("hidden");
+    box.innerHTML = "";
 
-    document.getElementById("pred-label-text").textContent = data.label;
-    document.getElementById("pred-mode-badge").textContent = data.mode;
-    const pct = (Number(data.confidence) * 100).toFixed(1);
-    document.getElementById("pred-confidence-text").textContent = `${pct}%`;
-    document.getElementById("pred-model-used").textContent = data.model_used;
-    document.getElementById("pred-confidence-bar").style.width = `${pct}%`;
+    (data.models || []).forEach((m) => {
+      const pct = (Number(m.confidence) * 100).toFixed(1);
+      const isSarc = m.prediction === 1;
+      const card = document.createElement("div");
+      card.className = `result-box ${isSarc ? "sarcastic" : "non-sarcastic"}`;
+      card.style.padding = "12px 16px";
+      card.innerHTML = `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <strong>${m.model_used}</strong>
+          <span class="badge ${isSarc ? "badge-warn" : "badge-ok"}">${m.label} (${pct}%)</span>
+        </div>
+        <div class="progress-track" style="margin-top:8px;">
+          <div class="progress-fill" style="width:${pct}%; background:${isSarc ? "#DC2626" : "#16A34A"};"></div>
+        </div>
+      `;
+      box.appendChild(card);
+    });
   });
 
   document.getElementById("run-batch-btn").addEventListener("click", async () => {
@@ -407,16 +417,21 @@ function bindStep3() {
 
   document.getElementById("download-batch-btn").addEventListener("click", () => {
     if (!state.batchResults.length) return;
-    const header = "text,prediction,label,confidence,model_used\n";
+    const modelNames = ["SVM", "XGBoost", "RandomForest", "GradientBoost", "DecisionTree"];
+    const header = "text,best_prediction,best_label,best_confidence," + modelNames.map((m) => `${m}_label,${m}_conf`).join(",") + "\n";
     const lines = state.batchResults.map((r) => {
       const escaped = `"${String(r.text || "").replace(/"/g, '""')}"`;
-      return `${escaped},${r.prediction},${r.label},${r.confidence},${r.model_used}`;
+      const mCols = modelNames.map((m) => {
+        const mp = (r.models || {})[m];
+        return mp ? `${mp.label},${mp.confidence}` : ",";
+      }).join(",");
+      return `${escaped},${r.prediction},${r.label},${r.confidence},${mCols}`;
     });
     const blob = new Blob([header + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "sarcasm_predictions.csv";
+    a.download = "sarcasm_predictions_5models.csv";
     a.click();
     URL.revokeObjectURL(url);
   });

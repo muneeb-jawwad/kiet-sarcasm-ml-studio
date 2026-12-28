@@ -19,7 +19,7 @@
         <img src="/static/assets/kiet-logo.png" alt="KIET Logo" class="brand-logo" />
         <div>
           <h1 class="brand-title">Sarcasm Detection ML Studio</h1>
-          <p class="brand-subtitle">PAF-KIET &bull; Data Mining Project &bull; Classic Machine Learning Module (English &amp; Roman Urdu)</p>
+          <p class="brand-subtitle">PAF-KIET &bull; Data Mining Project &bull; Roman Urdu ML Module (5 Classic Models)</p>
         </div>
       </div>
 
@@ -71,14 +71,12 @@
 
         <div class="kpi-card" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
           <div>
-            <label for="workspace-preset" class="field-label">Or Use Built-in Workspace Dataset</label>
+            <label for="workspace-preset" class="field-label">Or Use Built-in Roman Urdu Dataset</label>
             <select id="workspace-preset" class="select">
-              <option value="roman_urdu">Roman Urdu (All 5 Modules)</option>
-              <option value="english">English (All 5 Modules)</option>
-              <option value="combined" selected>Combined (English + Roman Urdu)</option>
+              <option value="roman_urdu" selected>Roman Urdu (Sentiment Contradiction + Context + Pragmatic Cues)</option>
             </select>
             <p class="card-desc" style="margin-top:8px;">
-              Uses pre-configured workspace data across Context, Pragmatic Cues, Personality, Relation, and Sentiment Contradiction.
+              Uses the 3 assigned Roman Urdu modules: Sentiment Contradiction, Context Dataset, and Pragmatic Cues.
             </p>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -133,10 +131,10 @@
         <div>
           <h2 class="card-title">
             <i data-lucide="cpu" aria-hidden="true"></i>
-            Step 2: Train &amp; Test Classic ML Models (Anti-Overfitting)
+            Step 2: Train &amp; Test 5 ML Models (Anti-Overfitting)
           </h2>
           <p class="card-desc">
-            Trains 17+ classic ML models with strict regularization, cross-validation, and Train-vs-Test overfit gap detection.
+            Trains SVM, XGBoost, Random Forest, Gradient Boost, and Decision Tree with regularization and Train-vs-Test overfit gap detection.
           </p>
         </div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -220,24 +218,24 @@
             Test any English or Roman Urdu sentence live, or upload an unseen CSV file to download predictions.
           </p>
         </div>
-        <span class="badge badge-info" id="active-model-badge">Active: combined / best</span>
+        <span class="badge badge-info" id="active-model-badge">Active: roman_urdu (All 5 Models)</span>
       </div>
 
       <div class="grid-2">
         <!-- Single Live Prediction -->
         <div>
-          <label for="predict-text-input" class="field-label">Enter Sentence (English or Roman Urdu)</label>
+          <label for="predict-text-input" class="field-label">Enter Roman Urdu Sentence</label>
           <textarea id="predict-text-input" class="textarea" placeholder="e.g. Wah meri qismat, subah subah coffee shirt par gir gayi XD"></textarea>
 
           <div class="sample-chips">
             <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Wah meri qismat, subah subah coffee shirt par gir gayi XD">
-              Roman Urdu Sample 1
+              Sarcastic Sample 1
+            </button>
+            <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Haan bilkul, traffic jam mein 2 ghante phansna meri sab se favourite hobby hai!">
+              Sarcastic Sample 2
             </button>
             <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Aaj mausam bohat acha hai aur kaam waqt par mukammal ho gaya.">
-              Roman Urdu Sample 2
-            </button>
-            <button type="button" class="btn btn-outline btn-sm sample-btn" data-text="Oh great, another Monday morning meeting that could have been an email!">
-              English Sample 1
+              Non-Sarcastic Sample
             </button>
           </div>
 
@@ -248,30 +246,16 @@
           </div>
 
           <div style="margin-top:14px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-            <select id="predict-tag-select" class="select" style="max-width:200px;">
-              <option value="combined">Combined Model</option>
-              <option value="roman_urdu">Roman Urdu Model</option>
-              <option value="english">English Model</option>
+            <select id="predict-tag-select" class="select" style="max-width:220px;">
+              <option value="roman_urdu">Roman Urdu (3 Modules)</option>
             </select>
             <button type="button" class="btn btn-primary" id="run-predict-btn">
               <i data-lucide="zap" aria-hidden="true" width="18" height="18"></i>
-              Check Sarcasm
+              Predict (All 5 Models)
             </button>
           </div>
 
-          <div id="single-result-box" class="result-box hidden" style="margin-top:16px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-              <strong id="pred-label-text" style="font-size:1.25rem;">—</strong>
-              <span class="badge badge-info" id="pred-mode-badge">—</span>
-            </div>
-            <p class="card-desc" style="margin-top:6px;">
-              Confidence: <span class="mono" id="pred-confidence-text">—</span> &bull;
-              Model: <span class="mono" id="pred-model-used">—</span>
-            </p>
-            <div class="progress-track">
-              <div class="progress-fill" id="pred-confidence-bar" style="width:0%;"></div>
-            </div>
-          </div>
+          <div id="all-models-results-box" class="hidden" style="margin-top:16px; display:flex; flex-direction:column; gap:10px;"></div>
         </div>
 
         <!-- Batch CSV Prediction -->

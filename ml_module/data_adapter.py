@@ -173,15 +173,17 @@ def _infer_split_from_path(rel_path: str) -> str:
 
 def load_workspace_datasets(
     root: Path = WORKSPACE_ROOT,
-    languages: Iterable[str] = ("english", "roman_urdu"),
+    languages: Iterable[str] = ("roman_urdu",),
+    categories: Iterable[str] = ("sentiment_contradiction", "context", "pragmatic_cues"),
     deduplicate: bool = True,
 ) -> pd.DataFrame:
-    """Load and unify all labeled CSV datasets across the 5 workspace folders.
+    """Load and unify labeled CSV datasets for the assigned Roman Urdu modules.
 
     Excludes `Source/` and `ml_module/` directories. Does not modify any files.
     """
     frames = []
     target_langs = set(languages)
+    target_cats = set(categories)
 
     for csv_path in sorted(root.rglob("*.csv")):
         rel = str(csv_path.relative_to(root))
@@ -191,6 +193,10 @@ def load_workspace_datasets(
 
         lang = _infer_language_from_path(rel)
         if lang not in target_langs:
+            continue
+
+        cat = _infer_category_from_path(rel)
+        if target_cats and cat not in target_cats:
             continue
 
         df = _safe_read_csv(csv_path)

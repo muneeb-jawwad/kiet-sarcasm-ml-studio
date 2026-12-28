@@ -198,18 +198,20 @@ def train_and_evaluate_split(
 
 
 def run_workspace_training(tune: bool = False, include_slow: bool = True) -> None:
-    """Train on English, Roman Urdu, and Combined workspace datasets."""
+    """Train on the assigned Roman Urdu datasets (Sentiment Contradiction, Context, Pragmatic Cues)."""
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     all_reports = []
     all_cat_reports = []
 
     for tag, langs in [
         ("roman_urdu", ("roman_urdu",)),
-        ("english", ("english",)),
-        ("combined", ("english", "roman_urdu")),
     ]:
-        print(f"\n=== Loading dataset: {tag} ===")
-        df = load_workspace_datasets(languages=langs, deduplicate=True)
+        print(f"\n=== Loading dataset: {tag} ===", flush=True)
+        df = load_workspace_datasets(
+            languages=langs,
+            categories=("sentiment_contradiction", "context", "pragmatic_cues"),
+            deduplicate=True,
+        )
         if df.empty:
             print(f"No rows found for {tag}, skipping.")
             continue
