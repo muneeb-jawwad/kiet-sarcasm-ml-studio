@@ -154,7 +154,7 @@ def predict_batch(
 try:
     import io
     import tempfile
-    from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+    from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
     from fastapi.responses import FileResponse
     from fastapi.staticfiles import StaticFiles
     from pydantic import BaseModel
@@ -216,10 +216,10 @@ try:
         }
 
     @app.post("/api/upload-preview")
-    async def api_upload_preview(
-        files: list[UploadFile] = File(...),
-        categories: Optional[list[str]] = Form(None),
-    ) -> dict[str, Any]:
+    async def api_upload_preview(request: Request) -> dict[str, Any]:
+        form = await request.form()
+        files = form.getlist("files")
+        categories = [str(c) for c in form.getlist("categories")]
         if not files:
             raise HTTPException(status_code=400, detail="No CSV files uploaded.")
         frames = []
@@ -228,12 +228,13 @@ try:
         names = []
         for idx, f in enumerate(files):
             raw = await f.read()
+            fname = getattr(f, "filename", None) or f"file_{idx + 1}.csv"
             try:
                 df_raw = pd.read_csv(io.BytesIO(raw), low_memory=False)
                 df_clean, text_col, _, feature_cols = load_external_dataset(df_raw)
             except Exception as exc:
-                raise HTTPException(status_code=400, detail=f"{f.filename}: {exc}") from exc
-            cat_name = categories[idx] if (categories and idx < len(categories)) else f.filename
+                raise HTTPException(status_code=400, detail=f"{fname}: {exc}") from exc
+            cat_name = categories[idx] if idx < len(categories) else fname
             df_clean["category"] = cat_name
             if text_col:
                 resolved_text = "text"
@@ -241,7 +242,7 @@ try:
                 if fc not in all_features:
                     all_features.append(fc)
             frames.append(df_clean)
-            names.append(f.filename or f"file_{idx + 1}")
+            names.append(fname)
 
         merged = pd.concat(frames, ignore_index=True)
         if resolved_text and resolved_text in merged.columns:
@@ -262,11 +263,11 @@ try:
         }
 
     @app.post("/api/train-external")
-    async def api_train_external(
-        files: list[UploadFile] = File(...),
-        categories: Optional[list[str]] = Form(None),
-        tag: str = Form("external"),
-    ) -> dict[str, Any]:
+    async def api_train_external(request: Request) -> dict[str, Any]:
+        form = await request.form()
+        files = form.getlist("files")
+        categories = [str(c) for c in form.getlist("categories")]
+        tag = str(form.get("tag") or "external")
         if not files:
             raise HTTPException(status_code=400, detail="No CSV files uploaded.")
         try:
@@ -280,7 +281,7 @@ try:
                     tmp_path = Path(tmp.name)
                 df_part, text_col, _, feature_cols = load_external_dataset(tmp_path)
                 tmp_path.unlink(missing_ok=True)
-                cat_name = categories[idx] if (categories and idx < len(categories)) else f"module_{idx + 1}"
+                cat_name = categories[idx] if idx < len(categories) else f"module_{idx + 1}"
                 df_part["category"] = cat_name
                 if text_col:
                     resolved_text = "text"
