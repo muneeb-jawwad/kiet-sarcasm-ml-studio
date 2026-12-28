@@ -13,17 +13,21 @@ document.addEventListener("DOMContentLoaded", () => {
   bindStep1();
   bindStep2();
   bindStep3();
+  setActiveStep(1);
   loadSavedReports("roman_urdu", true);
 });
 
 function setActiveStep(stepNum) {
+  [1, 2, 3].forEach((s) => {
+    const sec = document.getElementById(`step-${s}-section`);
+    if (sec) sec.classList.toggle("hidden", s !== stepNum);
+  });
   document.querySelectorAll(".step-pill").forEach((pill) => {
     const s = Number(pill.dataset.step);
     pill.classList.toggle("active", s === stepNum);
     pill.classList.toggle("done", s < stepNum);
   });
-  const target = document.getElementById(`step-${stepNum}-section`);
-  if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function bindNavigation() {
@@ -32,6 +36,8 @@ function bindNavigation() {
   });
   document.getElementById("goto-step-2-btn").addEventListener("click", () => setActiveStep(2));
   document.getElementById("goto-step-3-btn").addEventListener("click", () => setActiveStep(3));
+  document.getElementById("back-to-step-1-btn").addEventListener("click", () => setActiveStep(1));
+  document.getElementById("back-to-step-2-btn").addEventListener("click", () => setActiveStep(2));
 }
 
 function bindStep1() {
